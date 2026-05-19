@@ -130,6 +130,39 @@ dependencies: [
 ]
 ```
 
+### Dolby Vision (libdovi)
+
+KSPlayer can parse Dolby Vision RPU metadata with [libdovi](https://github.com/quietvoid/dovi_tool)
+and apply display management when playing Dolby Vision content (e.g. inside MKV).
+
+1. Install the Rust toolchain and `cargo-c`:
+
+   ```sh
+   cargo install cargo-c
+   rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios \
+                     aarch64-apple-darwin x86_64-apple-darwin
+   ```
+
+2. Build libdovi from source — this generates `Frameworks/libdovi.xcframework`:
+
+   ```sh
+   ./Scripts/build_libdovi.sh
+   ```
+
+3. Build KSPlayer as usual. `Package.swift` detects the xcframework and links
+   it in automatically; when it is absent the package still builds and Dolby
+   Vision frames fall back to the regular HDR path.
+
+Behaviour is controlled through `KSOptions`:
+
+```swift
+KSOptions.enableDolbyVision = true        // parse RPUs + apply display management
+KSOptions.dolbyVisionTargetNits = 1000    // peak luminance of the target display
+```
+
+> tvOS / visionOS slices require a Rust `nightly` toolchain (`-Z build-std`);
+> the build script picks it up automatically when installed.
+
 ## Usage
 
 #### Initialization

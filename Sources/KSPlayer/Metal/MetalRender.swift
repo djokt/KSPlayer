@@ -75,6 +75,18 @@ class MetalRender {
         return buffer
     }()
 
+    // Dolby Vision display-management pipelines (always 10-bit output).
+    private lazy var doviYUVPipeline = MetalRender.makePipelineState(fragmentFunction: "displayDoviYUVTexture", bitDepth: 10)
+    private lazy var doviNV12Pipeline = MetalRender.makePipelineState(fragmentFunction: "displayDoviNV12Texture", bitDepth: 10)
+    private lazy var doviIPTPipeline = MetalRender.makePipelineState(fragmentFunction: "displayDoviIPTTexture", bitDepth: 10)
+
+    private func doviPipeline(profile: DoviProfile, planeCount: Int) -> MTLRenderPipelineState {
+        if profile == .profile5 {
+            return doviIPTPipeline
+        }
+        return planeCount == 2 ? doviNV12Pipeline : doviYUVPipeline
+    }
+
     func clear(drawable: MTLDrawable) {
         renderPassDescriptor.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         renderPassDescriptor.colorAttachments[0].loadAction = .clear
@@ -97,7 +109,16 @@ class MetalRender {
             return
         }
         encoder.pushDebugGroup("RenderFrame")
-        let state = display.pipeline(planeCount: pixelBuffer.planeCount, bitDepth: pixelBuffer.bitDepth)
+        // Route Dolby Vision frames through the display-management pipeline.
+        let doviData = pixelBuffer.doviData
+        let useDovi = display == .plane && KSOptions.enableDolbyVision
+            && (doviData?.profile ?? .unknown) != .unknown
+        let state: MTLRenderPipelineState
+        if useDovi, let doviData {
+            state = doviPipeline(profile: doviData.profile, planeCount: pixelBuffer.planeCount)
+        } else {
+            state = display.pipeline(planeCount: pixelBuffer.planeCount, bitDepth: pixelBuffer.bitDepth)
+        }
         encoder.setRenderPipelineState(state)
         encoder.setFragmentSamplerState(samplerState, index: 0)
         for (index, texture) in inputTextures.enumerated() {
@@ -105,6 +126,12 @@ class MetalRender {
             encoder.setFragmentTexture(texture, index: index)
         }
         setFragmentBuffer(pixelBuffer: pixelBuffer, encoder: encoder)
+        if useDovi, let doviData {
+            var params = doviData.toneMapParameters(targetNits: KSOptions.dolbyVisionTargetNits)
+            let buffer = MetalRender.device.makeBuffer(bytes: &params, length: MemoryLayout<DoviToneMapParameters>.stride)
+            buffer?.label = "doviToneMapParameters"
+            encoder.setFragmentBuffer(buffer, offset: 0, index: 3)
+        }
         display.set(encoder: encoder)
         encoder.popDebugGroup()
         encoder.endEncoding()

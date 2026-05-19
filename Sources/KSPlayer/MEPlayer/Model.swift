@@ -86,6 +86,11 @@ public extension KSOptions {
     static var videoPlayerType: (VideoOutput & UIView).Type = MetalPlayView.self
     static var yadifMode = 1
     static var deInterlaceAddIdet = false
+    /// Parse Dolby Vision RPU metadata (libdovi) and apply display management.
+    static var enableDolbyVision = true
+    /// Peak luminance (cd/m²) of the target display, used by the Dolby Vision
+    /// tone-mapping shader to map content into the display's range.
+    static var dolbyVisionTargetNits: Double = 1000
     static func colorSpace(ycbcrMatrix: CFString?, transferFunction: CFString?) -> CGColorSpace? {
         switch ycbcrMatrix {
         case kCVImageBufferYCbCrMatrix_ITU_R_709_2:
@@ -427,6 +432,8 @@ public final class VideoVTBFrame: MEFrame {
     public let fps: Float
     public let isDovi: Bool
     public var edrMetaData: EDRMetaData? = nil
+    /// Dolby Vision RPU metadata parsed by libdovi, when available.
+    public var doviMetadata: DoviMetadata? = nil
     var corePixelBuffer: PixelBufferProtocol?
     init(fps: Float, isDovi: Bool) {
         self.fps = fps
