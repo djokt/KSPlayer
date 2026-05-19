@@ -45,3 +45,22 @@ let package = Package(
 package.dependencies += [
     .package(url: "https://github.com/kingslay/FFmpegKit.git", from: "6.1.3"),
 ]
+
+// MARK: - Dolby Vision (libdovi)
+//
+// libdovi is built from its Rust sources by `Scripts/build_libdovi.sh`, which
+// produces `Frameworks/libdovi.xcframework`. When that xcframework is present
+// it is linked into KSPlayer automatically, enabling Dolby Vision RPU parsing
+// and display management. When it is absent the package still builds normally;
+// the Dolby Vision code paths are guarded by `#if canImport(libdovi)`.
+let libdoviXCFramework = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent()
+    .appendingPathComponent("Frameworks/libdovi.xcframework")
+if FileManager.default.fileExists(atPath: libdoviXCFramework.path) {
+    package.targets.append(
+        .binaryTarget(name: "libdovi", path: "Frameworks/libdovi.xcframework")
+    )
+    if let ksPlayer = package.targets.first(where: { $0.name == "KSPlayer" }) {
+        ksPlayer.dependencies.append("libdovi")
+    }
+}

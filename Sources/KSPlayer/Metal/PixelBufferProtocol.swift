@@ -27,6 +27,7 @@ public protocol PixelBufferProtocol: AnyObject {
     var colorPrimaries: CFString? { get set }
     var transferFunction: CFString? { get set }
     var colorspace: CGColorSpace? { get set }
+    var doviData: DoviMetadata? { get set }
     var cvPixelBuffer: CVPixelBuffer? { get }
     var isFullRangeVideo: Bool { get }
     func cgImage() -> CGImage?
@@ -136,6 +137,13 @@ extension CVPixelBuffer: PixelBufferProtocol {
         CVPixelBufferGetPixelFormatType(self).bitDepth
     }
 
+    /// Dolby Vision display management runs on the software (Metal) render
+    /// path; hardware `CVPixelBuffer`s are tone-mapped natively by the system.
+    public var doviData: DoviMetadata? {
+        get { nil }
+        set {}
+    }
+
     public func cgImage() -> CGImage? {
         var cgImage: CGImage?
         VTCreateCGImageFromCVPixelBuffer(self, options: nil, imageOut: &cgImage)
@@ -176,6 +184,7 @@ class PixelBuffer: PixelBufferProtocol {
     var transferFunction: CFString?
     var yCbCrMatrix: CFString?
     var colorspace: CGColorSpace?
+    var doviData: DoviMetadata?
     var formatDescription: CMVideoFormatDescription? = nil
     private let format: AVPixelFormat
     private let formats: [MTLPixelFormat]
